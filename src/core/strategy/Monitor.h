@@ -32,6 +32,11 @@ namespace Monitor {
     void doIdle();
     void powerOn();
     void powerOff();
+    //re-latch the output overvoltage cutoff from the current voltage setpoint.
+    //liveEdit must be true when called while the program runs, the cutoff is
+    //then never lowered below the voltage currently on the output
+    //(the user may have lowered the set point on the fly)
+    void updateVoltageLimit(bool liveEdit);
 
     uint32_t getTimeSec();
     uint32_t getTotalBalanceTimeSec();

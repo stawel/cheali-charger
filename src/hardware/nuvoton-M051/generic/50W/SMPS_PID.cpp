@@ -12,6 +12,9 @@ namespace {
     volatile uint16_t i_PID_CutOffVoltage;
     volatile long i_PID_MV;
     volatile bool i_PID_enable;
+    //when non-zero, the charger output is held off whenever the output voltage ADC
+    //reading is at or above this value - used as a fast output voltage clamp in supply mode
+    volatile uint16_t i_PID_CVlimit;
 }
 
 #define A 4
@@ -37,6 +40,17 @@ void SMPS_PID::update()
         return;
     }
 
+    //supply mode: hold the output at/below the configured set point.
+    //This runs at ADC rate, much faster than the strategy loop.
+    {
+        uint16_t cvl = i_PID_CVlimit;
+        if(cvl && AnalogInputs::getADCValue(AnalogInputs::Vout_plus_pin) >= cvl) {
+            i_PID_MV = 0;
+            SMPS_PID::setPID_MV(0);
+            return;
+        }
+    }
+
     //TODO: rewrite PID
     //this is the PID - actually it is an I (Integral part) - should be rewritten
     uint16_t PV = AnalogInputs::getADCValue(AnalogInputs::Ismps);
@@ -50,6 +64,23 @@ void SMPS_PID::update()
     }
 
     SMPS_PID::setPID_MV(i_PID_MV>>PID_MV_PRECISION);
+}
+
+void hardware::setCVLimit(AnalogInputs::ValueType v)
+{
+    if(v > MAX_CHARGE_V) {
+        v = MAX_CHARGE_V;
+    }
+    uint16_t raw = 0;
+    if(v != 0) {
+        raw = AnalogInputs::reverseCalibrateValue(AnalogInputs::Vout_plus_pin, v);
+        if(raw > ANALOG_INPUTS_MAX_ADC_Vout_plus_pin) {
+            raw = ANALOG_INPUTS_MAX_ADC_Vout_plus_pin;
+        }
+    }
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        i_PID_CVlimit = raw;
+    }
 }
 
 void SMPS_PID::init(uint16_t Vin, uint16_t Vout)

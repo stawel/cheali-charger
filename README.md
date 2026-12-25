@@ -35,6 +35,9 @@ Features
 - Pb: - not well tested!
   - charging
   - discharging
+- Lab power supply mode ("Supply" battery type): constant voltage/constant current
+  - set the output voltage and the current limit, output regulation with no minimum load
+  - see [docs/power-supply.md](docs/power-supply.md)
 - Internal resistance display
   - single cell resistance
   - whole battery resistance

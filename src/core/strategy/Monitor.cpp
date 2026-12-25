@@ -149,25 +149,45 @@ void Monitor::doIdle()
 #endif
 }
 
+void Monitor::updateVoltageLimit(bool liveEdit)
+{
+    //Make sure Vout_plus gets not higher VCharge + 3V (additional safety limit for protection ICs)
+    AnalogInputs::ValueType Vmax = ProgramData::getVoltage(ProgramData::VCharged);
+    Vmax += ANALOG_VOLT(3.000);
+    if(liveEdit) {
+        //never arm the cutoff below the voltage that is already on the output,
+        //e.g. right after the user lowered the set point on the fly - it would
+        //trip immediately even though nothing is wrong
+        AnalogInputs::ValueType vout = AnalogInputs::getVout();
+        if(vout >= Vmax) {
+            Vmax = vout + ANALOG_VOLT(0.500);
+        }
+    }
+    if(Vmax > MAX_CHARGE_V) {
+        Vmax = MAX_CHARGE_V;
+    }
+    hardware::setVoutCutoff(Vmax);
+
+    if(ProgramData::isPowerSupply()) {
+        //supply mode: hold the output at the set point with the fast
+        //in-loop clamp (see SMPS_PID) instead of the slow strategy loop
+        hardware::setCVLimit(ProgramData::getVoltage(ProgramData::VCharged));
+    } else {
+        hardware::setCVLimit(0);
+    }
+
+    Vout_plus_adcMaxLimit_ = AnalogInputs::reverseCalibrateValue(AnalogInputs::Vout_plus_pin, Vmax);
+    if(Vout_plus_adcMaxLimit_ > ANALOG_INPUTS_MAX_ADC_Vout_plus_pin) {
+        Vout_plus_adcMaxLimit_ = ANALOG_INPUTS_MAX_ADC_Vout_plus_pin;
+    }
+}
+
 void Monitor::powerOn()
 {
 
     Vout_plus_adcMinLimit_ = AnalogInputs::reverseCalibrateValue(AnalogInputs::Vout_plus_pin, AnalogInputs::CONNECTED_MIN_VOLTAGE);
 
-    {
-        //Make sure Vout_plus gets not higher VCharge + 3V (additional safety limit for protection ICs)
-        AnalogInputs::ValueType Vmax = ProgramData::getVoltage(ProgramData::VCharged);
-        Vmax += ANALOG_VOLT(3.000);
-        if(Vmax > MAX_CHARGE_V) {
-            Vmax = MAX_CHARGE_V;
-        }
-        hardware::setVoutCutoff(Vmax);
-
-        Vout_plus_adcMaxLimit_ = AnalogInputs::reverseCalibrateValue(AnalogInputs::Vout_plus_pin, Vmax);
-        if(Vout_plus_adcMaxLimit_ > ANALOG_INPUTS_MAX_ADC_Vout_plus_pin) {
-            Vout_plus_adcMaxLimit_ = ANALOG_INPUTS_MAX_ADC_Vout_plus_pin;
-        }
-    }
+    updateVoltageLimit(false);
 
     isBalancePortConnected = AnalogInputs::isBalancePortConnected();
 
@@ -219,19 +239,29 @@ Strategy::statusType Monitor::run()
     }
 #endif
 
+    //the "battery disconnected" checks are meant for battery charging. A "supply"
+    //(ProgramData::isPowerSupply()) is allowed to run open-circuit, so an overvoltage
+    //there means a real fault, not a disconnected battery.
+    bool isSupply = ProgramData::isPowerSupply();
     AnalogInputs::ValueType VMout = AnalogInputs::getADCValue(AnalogInputs::Vout_plus_pin);
-    if(Vout_plus_adcMaxLimit_ <= VMout || (VMout < Vout_plus_adcMinLimit_ && Discharger::isPowerOn())) {
+    //a supply is allowed to run open-circuit, so an overvoltage there is a fault;
+    //the undervoltage check only makes sense while discharging a battery
+    if(Vout_plus_adcMaxLimit_ <= VMout) {
+        Program::stopReason = isSupply ? DeltaChargeStrategy::string_batteryVoltageReachedUpperLimit : string_batteryDisconnected;
+        return Strategy::ERROR;
+    }
+    if(!isSupply && VMout < Vout_plus_adcMinLimit_ && Discharger::isPowerOn()) {
         Program::stopReason = string_batteryDisconnected;
         return Strategy::ERROR;
     }
 
     uint8_t externalError = i_externalError;
     if(externalError == MONITOR_EXTERNAL_ERROR_BATTERY_DISCONNECTED) {
-        Program::stopReason = string_batteryDisconnected;
+        Program::stopReason = isSupply ? DeltaChargeStrategy::string_batteryVoltageReachedUpperLimit : string_batteryDisconnected;
         return Strategy::ERROR;
     }
 
-    if (isBalancePortConnected != AnalogInputs::isBalancePortConnected()) {
+    if (!isSupply && isBalancePortConnected != AnalogInputs::isBalancePortConnected()) {
         Program::stopReason = string_balancePortDisconnected;
         return Strategy::ERROR;
     }

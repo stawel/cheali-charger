@@ -49,6 +49,7 @@ namespace hardware {
     void setChargerValue(uint16_t value);
     void setDischargerValue(uint16_t value);
     void setVoutCutoff(AnalogInputs::ValueType v);
+    void setCVLimit(AnalogInputs::ValueType v);
     void setBalancer(uint8_t balance);
 
     void doInterrupt();

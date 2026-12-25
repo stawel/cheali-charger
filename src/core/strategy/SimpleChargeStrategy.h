@@ -31,4 +31,3 @@ namespace SimpleChargeStrategy {
 };
 
 #endif /* SIMPLECHARGESTRATEGY_H_ */
-
