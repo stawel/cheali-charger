@@ -63,6 +63,8 @@ namespace ProgramMenus {
     STRING(dcCycle,             "D>C format");
     STRING(capacityCheck,       "capacity check");
     STRING(editBattery,         "edit battery");
+    STRING(supply,              "supply");
+    STRING(supplySettings,      "settings");
 }
 
 namespace options {
@@ -87,7 +89,7 @@ namespace ProgramData {
     STRING(battery_Li430,   "L430");
     STRING(battery_Li435,   "L435");
     STRING(battery_NiZn,    "NiZn");
-    STRING(battery_LED,     "LED");
+    STRING(battery_LED,     "Supply");
 }
 
 namespace SettingsMenu {
@@ -150,6 +152,8 @@ namespace ProgramDataMenu {
     STRING(Vs_per_cell, "Vs:");
     STRING(Vd_per_cell, "Vd:");
     STRING(Vcutoff,     "Vco:");
+    STRING(supplyVoltage,"V set:");
+    STRING(supplyCurrent,"I set:");
     STRING(capacity,    "Cap:");
     STRING(Ic,          "Ic:");
     STRING(minIc,       "minIc:");

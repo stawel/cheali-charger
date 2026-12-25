@@ -594,10 +594,13 @@ void AnalogInputs::finalizeFullVirtualMeasurement()
     setReal(VobInfo, obInfo);
 
     AnalogInputs::ValueType IoutValue = 0;
-    if(Discharger::isPowerOn()) {
-        IoutValue = getRealValue(Idischarge);
-    } else if (SMPS::isPowerOn()) {
+    //prefer the source current over the discharge bleed when both are on
+    //(this is always the case in supply mode); discharge current is the
+    //interesting one only when the SMPS is off
+    if(SMPS::isPowerOn()) {
         IoutValue = getRealValue(Ismps);
+    } else if (Discharger::isPowerOn()) {
+        IoutValue = getRealValue(Idischarge);
     }
 
     uint32_t P = IoutValue;

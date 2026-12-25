@@ -38,6 +38,12 @@ namespace StartInfo {
     void printProgram2chars(Program::ProgramType prog)
     {
         STATIC_ASSERT(sizeOfArray(programString)-1 == Program::EditBattery*2);
+        if(ProgramData::getBatteryClass() == ProgramData::ClassLED) {
+            //"PS" - the LED/supply mode, not a real charge program
+            lcdPrintChar('P');
+            lcdPrintChar('S');
+            return;
+        }
         for(uint8_t i = 0; i < 2; i++) {
             lcdPrintChar(pgm::read(&programString[prog*2+i]));
         }

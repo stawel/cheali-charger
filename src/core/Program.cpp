@@ -100,10 +100,9 @@ static void dischargeOutputCapacitor()
 
 void Program::setupPowerSupplyCharge()
 {
-    // When powering a LED we want to discharge the output capacitor
-    // so the LED doesn't burn.
-    // Warning: this function will discharge also a battery connected to the output,
-    // so for a real power supply it is not suitable, but currently we only support LEDs
+    // Discharge the output capacitor first so a freshly enabled output doesn't
+    // dump the stored energy into the load (or into a LED) at startup.
+    // Note: this also briefly discharges a battery connected to the output.
     dischargeOutputCapacitor();
 
     Strategy::setVI(ProgramData::VCharged, true);

@@ -31,6 +31,7 @@
 #include "ScreenMethods.h"
 #include "Balancer.h"
 #include "ScreenEditable.h"
+#include "Utils.h"
 
 
 namespace Screen { namespace Editable {
@@ -50,29 +51,38 @@ namespace Screen { namespace Editable {
 
 void Screen::Editable::displayLEDScreen()
 {
-    static uint8_t displayMaxI = 0;
-    int dir = getKeyboardDir();
-    if(dir) {
-        change0ToInfSmart(&Strategy::maxI, dir);
+    static uint8_t editTarget_ = 0; // 0 = current limit, 1 = voltage set point
+
+    if(Screen::keyboardButton == BUTTON_START) {
+        editTarget_ = editTarget_ ? 0 : 1;
         Screen::keyboardButton = BUTTON_NONE;
-        displayMaxI = 10;
+    } else {
+        int dir = getKeyboardDir();
+        if(dir) {
+            if(editTarget_ == 0) {
+                change0ToInfSmart(&Strategy::maxI, dir);
+            } else {
+                changeMinToMaxSmart(&ProgramData::battery.Vc_per_cell, dir, 0, MAX_CHARGE_V);
+                Strategy::endV = ProgramData::getVoltage(ProgramData::VCharged);
+                Monitor::updateVoltageLimit(true);
+            }
+            Screen::keyboardButton = BUTTON_NONE;
+        }
     }
 
+    //line0: measured output voltage and current
     lcdSetCursor0_0();
-    if(displayMaxI) {
-        displayMaxI--;
-        lcdPrintCurrent(Strategy::maxI, 8);
-        lcdPrintSpace1();
-    } else {
-        Screen::Methods::printCharAndTime();
-    }
-    AnalogInputs::printRealValue(AnalogInputs::Iout, 7);
+    AnalogInputs::printRealValue(AnalogInputs::Vout, 8);
+    AnalogInputs::printRealValue(AnalogInputs::Iout, 8);
     lcdPrintSpaces();
 
+    //line1: set points, '>' marks the one INC/DEC edits
     lcdSetCursor0_1();
-    AnalogInputs::printRealValue(AnalogInputs::Pout, 8);
-    lcdPrintSpace1();
-    AnalogInputs::printRealValue(AnalogInputs::VoutBalancer,     7);
+    lcdPrintChar(editTarget_ == 1 ? '>' : ' ');
+    lcdPrintVoltage(ProgramData::getVoltage(ProgramData::VCharged), 6);
+    lcdPrintChar(' ');
+    lcdPrintChar(editTarget_ == 0 ? '>' : ' ');
+    lcdPrintCurrent(Strategy::maxI, 7);
     lcdPrintSpaces();
 }
 

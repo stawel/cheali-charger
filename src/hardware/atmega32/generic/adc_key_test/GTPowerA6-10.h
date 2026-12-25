@@ -46,6 +46,7 @@ namespace hardware {
     void setDischargerValue(uint16_t value);
     //200W chargers do not have Vout limit, see also Monitor.cpp
     inline void setVoutCutoff(AnalogInputs::ValueType v){};
+    inline void setCVLimit(AnalogInputs::ValueType v){};
 
     void setFan(bool enable);
     void setBalancer(uint8_t balance);

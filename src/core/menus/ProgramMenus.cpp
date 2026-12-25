@@ -132,7 +132,18 @@ namespace ProgramMenus {
     void printItem(uint8_t i) {
         STATIC_ASSERT(sizeOfArray(programMenus_strings)-1 == Program::EditBattery);
 
-        lcdPrint_P(programMenus_strings, getProgramType(i));
+        Program::ProgramType prog = getProgramType(i);
+        if(ProgramData::getBatteryClass() == ProgramData::ClassLED) {
+            if(prog == Program::Charge) {
+                lcdPrint_P(string_supply);
+                return;
+            }
+            if(prog == Program::EditBattery) {
+                lcdPrint_P(string_supplySettings);
+                return;
+            }
+        }
+        lcdPrint_P(programMenus_strings, prog);
     }
 
 
